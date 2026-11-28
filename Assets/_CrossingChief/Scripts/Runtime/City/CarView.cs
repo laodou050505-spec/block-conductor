@@ -487,7 +487,7 @@ namespace CrossingChief
             var rnd = new System.Random((int)(Time.realtimeSinceStartup * 1000) ^ (int)(from.x * 1e4f));
             var col = PaintCols[rnd.Next(PaintCols.Length)];
             rockets.Add(new Rocket { from = from, to = from + Vector3.up * rise, col = col, seed = rnd.Next() });
-            sfx?.Invoke("sfx_spray", transform.TransformPoint(from), 0.35f, 1.3f);
+            sfx?.Invoke("sfx_launch", transform.TransformPoint(from), 0.3f, 0.92f + (float)rnd.NextDouble() * 0.16f);   // 11-28：升空“咻”（原来借喷漆嘶声、音高 1.3 很尖）
         }
         class Rocket { public Vector3 from, to; public Color col; public float t; public int seed; public float trail; }
         readonly List<Rocket> rockets = new List<Rocket>();
@@ -509,7 +509,7 @@ namespace CrossingChief
                         var c = n % 3 == 0 ? PaintCols[rnd.Next(PaintCols.Length)] : r.col;
                         PuffAt(p, c, 0.007f + (float)rnd.NextDouble() * 0.007f, 1.1f + (float)rnd.NextDouble() * 0.6f, dir * (0.16f + (float)rnd.NextDouble() * 0.1f));
                     }
-                    sfx?.Invoke("sfx_pass", transform.TransformPoint(p), 0.5f, 0.8f + (float)rnd.NextDouble() * 0.6f);
+                    sfx?.Invoke("sfx_firework", transform.TransformPoint(p), 0.5f, 0.9f + (float)rnd.NextDouble() * 0.2f);   // 11-28：闷的“噗”（原来借放行“叮”、音高随机到 1.4 倍）
                     rockets.RemoveAt(i);
                 }
             }

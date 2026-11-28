@@ -60,7 +60,7 @@ namespace CrossingChief
             clock = 0; closing = false; inSettings = false; pending = null; pendingT = -1;
             BuildStatic();
             BuildButtons(false, 0.75f);
-            Sfx("sfx_spray", 0.5f);
+            Sfx("sfx_spray", 0.35f);
         }
 
         /// 选关页（和开始界面同一套分层纸片）：背景撕纸 → 三章章名纸条 → 12 张关卡卡片（纸片 + 手写编号 + 手写关名 + 星星贴纸）→ 返回
@@ -115,7 +115,7 @@ namespace CrossingChief
                 p.dim = false;
             }
             Add("back_btn", $"menu_btn_back_{L}", 3, 0.45f, -0.25f, 0.19f, 6f, 1.0f, () => Choose(onBack));
-            Sfx("sfx_spray", 0.5f);
+            Sfx("sfx_spray", 0.35f);
         }
 
         /// 卡片上的一张小贴图（排在这一组所有纸片上面画）
@@ -462,7 +462,7 @@ namespace CrossingChief
                     click = hit != null && ms.leftButton.wasPressedThisFrame;
                 }
             }
-            if (hit != hovered && hit != null) Sfx("sfx_tick", 0.25f, 1.6f);
+            if (hit != hovered && hit != null) Sfx("sfx_tick", 0.3f, 1.2f);          // 11-28：悬停嘀降调（原来 1.6 倍 ≈ 3.3 kHz）
             hovered = hit;
             if (click && hit != null && hit.act != null && pending == null)
             {

@@ -491,7 +491,7 @@ namespace CrossingChief
                 var st = stamps[shownCrash]; st.gameObject.SetActive(true);
                 pops.Add(new Pop { t = st.transform, s = st.transform.localScale, k = 0 });
                 st.transform.localScale *= 0.0001f;
-                Sfx("sfx_drop", 0.7f, 0.8f);
+                Sfx("sfx_drop", 0.5f, 0.8f);
                 shownCrash++;
             }
             // 拎车

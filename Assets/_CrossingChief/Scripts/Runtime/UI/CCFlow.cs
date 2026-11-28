@@ -215,7 +215,7 @@ namespace CrossingChief
             hud.ClosePauseButton(); if (pauseBtn) buttons.Remove(pauseBtn); pauseBtn = null;
             coach.Clear(); sky.Leave();
             tableUI.gameObject.SetActive(false);                // 结算时入口外的排队 +N 收掉
-            game.audioFx?.Play(won ? "sfx_win" : "sfx_lose", game.tableTop.position + Vector3.up * 0.2f, 0.9f);
+            game.audioFx?.Play(won ? "sfx_win" : "sfx_lose", game.tableTop.position + Vector3.up * 0.2f, won ? 0.8f : 0.65f);   // 11-28：输的时候常和撞车声同一刻，压低一点
             string why = s.loseReason == "crash" ? CCLang.T("撞太多了", "Too many crashes") : s.loseReason == "jam" ? CCLang.T("堵死了", "Gridlock") : s.loseReason == "timeout" ? CCLang.T("时间到了", "Time's up") : "";
             // 战绩分两行写在胶带便条上（中文用全角间隔，像手写清单，不用一长串）
             string stats = CCLang.T($"放行 {s.passed}　撞车 {s.crashes}\n平均等 {s.AvgWait():0.0} 秒　最大连击 {s.bestCombo}",

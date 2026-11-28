@@ -5,16 +5,30 @@
 import sys, os, math, wave
 import numpy as np
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/cc_audio'
+OUT = next((a for a in sys.argv[1:] if not a.startswith('--')), '/tmp/cc_audio')
 os.makedirs(OUT, exist_ok=True)
 SR = 44100
 rng = np.random.default_rng(7)
 
+# 11-28 音量配平：音效按“短时响度”（最响 300 ms 窗口的 RMS）统一到 SFX_LOUD，不再只把峰值拉满
+# （原来全部只拉峰值到 -1 dB，实际响度从 -2.8 dB 到 -20 dB 差了 17 dB，代码里只能一个个手调去补）。
+# 峰值超过 0.63（-4 dB）的用 tanh 软限幅。代码里的音量只表达“这个声音重要不重要”。音乐仍按峰值（音乐的音量在 CCAudio 里调）。
+SFX_LOUD = -13.0
+def short_term_db(x):
+    m = x if x.ndim == 1 else x.mean(1)
+    w = int(0.3 * SR); e = np.convolve(m ** 2, np.ones(w) / w, 'same') if len(m) > w else np.array([np.mean(m ** 2)])
+    return 10 * np.log10(e.max() + 1e-12)
+
 def save(name, x, stereo=None):
     x = np.asarray(x, dtype=np.float64)
     if stereo is not None: x = np.stack([x, stereo], 1)
-    peak = np.max(np.abs(x)) + 1e-9
-    x = x / peak * 0.89
+    if name.startswith('sfx_'):
+        x = x * 10 ** ((SFX_LOUD - short_term_db(x)) / 20)
+        pk = np.max(np.abs(x))
+        if pk > 0.63: x = np.tanh(x / 0.63) * 0.63                     # 峰值上限 -4 dB（软限幅，只削最尖的瞬态，给叠声和音乐留余量）
+    else:
+        peak = np.max(np.abs(x)) + 1e-9
+        x = x / peak * 0.89
     data = (np.clip(x, -1, 1) * 32767).astype(np.int16)
     with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w:
         w.setnchannels(2 if data.ndim == 2 else 1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(data.tobytes())
@@ -158,11 +172,11 @@ def siren():
     x = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.3 * np.sin(4 * np.pi * np.cumsum(f) / SR)
     save('sfx_siren', x * env(len(t), 0.05, 9, 1, 0.15))
 def spray(dur=0.9):
-    n = int(dur * SR); x = bp_fast(noise(n), 3000, 11000) * env(n, 0.02, 9, 1, 0.12)
+    n = int(dur * SR); x = lp_fast(bp_fast(noise(n), 1500, 7000), 4500) * env(n, 0.02, 9, 1, 0.12)   # 11-28：3–11 kHz → 1.5–4.5 kHz（头显小喇叭上高频嘶声很刺）
     x *= 1 + 0.25 * np.sin(2 * np.pi * 9 * np.arange(n) / SR)            # 手抖
     rattle = np.zeros(n)                                                  # 开头摇罐子的珠子声
     for k in range(4):
-        i = int(k * 0.06 * SR); c = bp_fast(noise(int(0.03 * SR)), 2500, 6000) * env(int(0.03 * SR), 0.001, 0.008)
+        i = int(k * 0.06 * SR); c = bp_fast(noise(int(0.03 * SR)), 1500, 4000) * env(int(0.03 * SR), 0.001, 0.008)
         rattle[i:i + len(c)] += c
     save('sfx_spray', np.concatenate([rattle[:int(0.25 * SR)] * 0.8, x]))
 def crash():
@@ -194,11 +208,11 @@ def denied():
     t = t_(0.22); x = lp_fast(np.sign(np.sin(2 * np.pi * 140 * t)), 1200) * env(len(t), 0.003, 9, 1, 0.03)
     save('sfx_denied', np.concatenate([x, np.zeros(int(0.04 * SR)), x]))
 def block():                                                                     # 胶带“啪”地拉开
-    n = int(0.35 * SR); zip_ = bp_fast(noise(n), 1200, 5000) * env(n, 0.003, 9, 1, 0.05) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.linspace(30, 90, n) * np.arange(n) / SR)))
-    snap = bp_fast(noise(int(0.05 * SR)), 800, 4000) * env(int(0.05 * SR), 0.0005, 0.012) * 1.5
+    n = int(0.35 * SR); zip_ = bp_fast(noise(n), 600, 2600) * env(n, 0.003, 9, 1, 0.05) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.linspace(30, 90, n) * np.arange(n) / SR)))
+    snap = bp_fast(noise(int(0.05 * SR)), 500, 2400) * env(int(0.05 * SR), 0.0005, 0.012) * 1.5
     x = np.concatenate([zip_ * 0.6, snap]); save('sfx_block', x)
 def unblock():
-    n = int(0.22 * SR); x = bp_fast(noise(n), 800, 3000) * env(n, 0.005, 0.06); save('sfx_unblock', x)
+    n = int(0.22 * SR); x = bp_fast(noise(n), 400, 1800) * env(n, 0.005, 0.06); save('sfx_unblock', x)
 def lift():
     t = t_(0.45); f = 300 + 900 * t / 0.45
     x = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(t), 0.01, 0.3) * 0.5 + bp_fast(noise(len(t)), 800, 4000) * env(len(t), 0.05, 0.2) * 0.3
@@ -211,10 +225,30 @@ def wave_():
 def warn(): tone_seq('sfx_warn', [76, 72, 76, 72], 0.11, 'sq', 0.45, 0.05)
 def win(): tone_seq('sfx_win', [67, 72, 76, 79, 84, 79, 84], 0.1, 'tri', 0.6, 0.5)
 def lose(): tone_seq('sfx_lose', [67, 66, 65, 64], 0.18, 'tri', 0.55, 0.4)
-def pass_(): tone_seq('sfx_pass', [84, 91], 0.05, 'sine', 0.45, 0.2)
-def tick(): tone_seq('sfx_tick', [96], 0.03, 'sine', 0.4, 0.06)
+def pass_(): tone_seq('sfx_pass', [79, 84], 0.05, 'sine', 0.45, 0.2)          # 11-28：C6–G6 → G5–C6（原来连击升调后到 2 kHz 以上，很尖）
+def tick(): tone_seq('sfx_tick', [84], 0.03, 'sine', 0.4, 0.06)               # 11-28：2 kHz → 1 kHz
+
+# 结局烟花（11-28 用户：结局声音很难听 —— 原来升空借用喷漆嘶声、炸开借用高音“叮”且音高随机到 2 kHz 以上，一秒好几次）
+def launch():                                                                    # 升空：低沉的“咻”（低通噪声，截止频率往上扫）
+    n = int(0.55 * SR); t = np.arange(n) / SR
+    x = noise(n); y = np.zeros(n); seg = int(0.05 * SR)
+    for i in range(0, n, seg):                                                    # 分段改截止频率：350 → 1400 Hz
+        c = 350 + 1050 * (i / n); y[i:i + seg] = lp_fast(x[i:i + seg], c)
+    y = lp_fast(y, 1600) * env(n, 0.06, 9, 1, 0.12)
+    y += np.sin(2 * np.pi * np.cumsum(220 + 260 * t / 0.55) / SR) * env(n, 0.05, 0.3) * 0.15
+    save('sfx_launch', y)
+def firework():                                                                  # 炸开：闷的“噗” + 一点噼啪（都压在 3 kHz 以下）
+    n = int(1.1 * SR); x = np.zeros(n)
+    k = kick(0.35, 110, 48) * 0.9; x[:len(k)] += k
+    m = int(0.5 * SR); x[:m] += lp_fast(noise(m), 900) * env(m, 0.002, 0.12) * 1.2
+    for j in range(14):                                                           # 噼啪：稀疏的小颗粒，越往后越轻
+        i = int((0.12 + j * 0.05 + rng.random() * 0.03) * SR); c = int(0.012 * SR)
+        if i + c < n: x[i:i + c] += bp_fast(noise(c), 700, 2600) * env(c, 0.0005, 0.004) * 0.5 * (1 - j / 16)
+    save('sfx_firework', lp_fast(x, 3000))
 
 if __name__ == '__main__':
     honk(); siren(); spray(); crash(); toggle(); denied(); block(); unblock(); lift(); drop(); wave_(); warn(); win(); lose(); pass_(); tick()
-    song('music_day', 88, False); song('music_night', 84, True)
+    launch(); firework()
+    if '--sfx-only' not in sys.argv:                                              # 只重做音效时不动音乐（音乐的随机数在音效后面，改音效会连带改音乐）
+        song('music_day', 88, False); song('music_night', 84, True)
     open(os.path.join(OUT, 'CREDITS.txt'), 'w').write('全部音乐和音效由 Tools/cc_audio.py 程序合成（正弦 / 噪声 / FM 合成），没有使用任何采样或第三方素材，可商用。\n')

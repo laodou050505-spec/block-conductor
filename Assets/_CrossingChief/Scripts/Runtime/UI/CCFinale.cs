@@ -28,7 +28,7 @@ namespace CrossingChief
             if (game.cars) game.cars.party = true;
             // 全城畅通：规则层接着走（表演模式：路口智能放行、不耗耐心、不按喇叭、不判撞车），车一直在城里开
             if (game.sim != null) { game.sim.StartShow(); game.paused = false; }
-            if (game.audioFx) { game.audioFx.duck = 1.15f; game.audioFx.Play("sfx_win", game.tableTop.position + Vector3.up * 0.2f, 1f); }
+            if (game.audioFx) { game.audioFx.duck = 1f; game.audioFx.Play("sfx_win", game.tableTop.position + Vector3.up * 0.2f, 0.8f); }   // 11-28：不再把音乐推到 115%
         }
 
         public void Stop() { t = -1; }

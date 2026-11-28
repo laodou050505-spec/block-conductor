@@ -39,7 +39,17 @@ namespace CrossingChief
         {
             Shader.SetGlobalVector("_CC_Calm", Calm);
             if (Application.isPlaying) { var gh = gameObject.GetComponent<HandGhost>() ?? gameObject.AddComponent<HandGhost>(); gh.game = this; }   // 手的剪影（头显 / 电脑都用）
+            if (Application.isPlaying) EnsureAudio();             // 11-28 用户：开局（开始界面）就要有背景音乐 —— 原来第一关开打才创建声音，开始界面 / 选关页一片安静、按钮也没声
         }
+        /// 声音（背景音乐 + 音效池）：一启动就建，开始界面就有音乐（2 秒淡入）。editor = true 给编辑器自查工具用（不进播放模式也能记声音日志）
+        public void EnsureAudio(bool editor = false)
+        {
+            if (audioFx != null || (!Application.isPlaying && !editor) || kit == null) return;
+            var go = new GameObject("Audio"); go.transform.SetParent(transform, false); go.SetActive(false);
+            audioFx = go.AddComponent<CCAudio>(); audioFx.musicDay = kit.musicDay; audioFx.musicNight = kit.musicNight; audioFx.clips = kit.sfx;
+            go.SetActive(true);
+        }
+
         void Start()
         {
             // 编辑器 / 桌面试玩也跑一遍开机预热（同一套流程，便于发现报错；头显上由 CCXRBoot 在头追踪就绪后启动）
@@ -103,12 +113,7 @@ namespace CrossingChief
             LoadProf.Append("长出组件 ").Append(sw.Elapsed.TotalMilliseconds.ToString("0.0")).Append("；"); sw.Restart();
             botMem.hold.Clear(); botMem.holdOrder.Clear(); acc = 0;
             if (hands == null) hands = new MouseHands();
-            if (audioFx == null && Application.isPlaying)
-            {
-                var go = new GameObject("Audio"); go.transform.SetParent(transform, false); go.SetActive(false);
-                audioFx = go.AddComponent<CCAudio>(); audioFx.musicDay = kit.musicDay; audioFx.musicNight = kit.musicNight; audioFx.clips = kit.sfx;
-                go.SetActive(true);
-            }
+            if (Application.isPlaying) EnsureAudio();
             onLoaded?.Invoke();
             LoadProf.Append("流程接续 ").Append(sw.Elapsed.TotalMilliseconds.ToString("0.0")).Append("；");
         }
