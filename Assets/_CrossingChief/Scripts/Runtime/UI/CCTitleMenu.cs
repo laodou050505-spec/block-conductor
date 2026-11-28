@@ -171,7 +171,7 @@ namespace CrossingChief
             Vector3 head = eye ? eye.position : new Vector3(0, 1.55f, -0.75f);
             Vector3 fwd = eye ? eye.forward : Vector3.forward;
             Vector3 pos;
-            if (UnityEngine.XR.XRSettings.isDeviceActive)
+            if (CCMRRig.IsHeadset)
             {
                 // 头显：只取水平朝向，放在平视略低处（玩家刚戴上时低头看桌子，菜单也不会钻进桌子里）
                 fwd.y = 0; if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward; fwd.Normalize();

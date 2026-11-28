@@ -57,7 +57,7 @@ namespace CrossingChief
         Quaternion Face(Vector3 at)
         {
             // 没有头显（电脑试玩）：相机固定俯视，纸片跟画面平面对齐；朝相机“位置”摆的话，画面角落里的纸片会显得歪斜转角（11-26）
-            if (eye && !UnityEngine.XR.XRSettings.isDeviceActive && Application.isPlaying) return Quaternion.LookRotation(eye.forward, eye.up);
+            if (eye && !CCMRRig.IsHeadset && Application.isPlaying) return Quaternion.LookRotation(eye.forward, eye.up);
             var e = eye ? eye.position : game.tableTop.position + new Vector3(0, 0.62f, -0.78f);
             return Quaternion.LookRotation(at - e, Vector3.up);
         }

@@ -26,7 +26,7 @@ namespace CrossingChief
         bool opened, placed;
         float since;
 
-        static bool Device => XRSettings.isDeviceActive && !Application.isEditor;
+        static bool Device => CCMRRig.IsHeadset;   // 11-28：按“是不是安卓包”判断，不看某一帧 XR 起没起来（《摘星》11-26 真机：开机头几帧 XR 未就绪 → 被判成电脑 → 头显里什么都点不了）
 
         void Awake()
         {

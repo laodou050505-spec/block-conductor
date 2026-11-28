@@ -53,7 +53,7 @@ namespace CrossingChief
         void Start()
         {
             // 编辑器 / 桌面试玩也跑一遍开机预热（同一套流程，便于发现报错；头显上由 CCXRBoot 在头追踪就绪后启动）
-            if (Application.isPlaying && !(UnityEngine.XR.XRSettings.isDeviceActive && !Application.isEditor) && Camera.main) CCPrewarm.Begin(this, Camera.main);
+            if (Application.isPlaying && !CCMRRig.IsHeadset && Camera.main) CCPrewarm.Begin(this, Camera.main);
             if (autoStart) Begin(levelId);
         }
 

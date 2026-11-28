@@ -39,8 +39,8 @@ namespace CrossingChief
         public Vector3 Head => cam ? cam.transform.position : Vector3.up * 1.6f;
         public string Diag { get; private set; } = "";
 
-        // ── 编辑器假手（SimHands 写入）。真机上 XRSettings.isDeviceActive 时不用。
-        public static bool Sim => Application.isEditor || !XRSettings.isDeviceActive;
+        // ── 编辑器假手（SimHands 写入）。头显上（安卓包）永远不用。
+        public static bool Sim => !CCMRRig.IsHeadset;   // 11-28：按“是不是安卓包”判断，不看某一帧 XR 起没起来（《摘星》11-26 真机：开机头几帧 XR 未就绪 → 被判成电脑 → 头显里什么都点不了）
         public static readonly CCHand[] SimHand = new CCHand[2];
         public static bool SimEye; public static Ray SimGaze;          // 编辑器假眼动（手势自测用）：SimEye = true 时用 SimGaze 当注视射线
 
@@ -55,7 +55,7 @@ namespace CrossingChief
         HandJointLocations locs = new() { jointLocations = new HandJointLocation[(int)HandJoint.JointMax] };
         HandAimState aim;
         EyeTrackingData eye = new() { eyeDatas = new PerEyeData[(int)PerEyeUsage.EyeCount] };
-        bool eyeStarted; float eyeRetry;
+        bool eyeStarted; float eyeRetry; float lastEyeOkT = -9f; Vector3 lastEyeDir = Vector3.forward;
         Vector3 gazeDir;
 
         void Awake() { Instance = this; }
@@ -208,18 +208,26 @@ namespace CrossingChief
             Ray target = new(t.position, t.forward);
             if (eyeStarted)
             {
+                // 11-28 照《摘星》同事真机修正：① 每次取数前给每只眼的数据结构设版本号（不设的话取数可能直接失败，悄悄退回头部朝向）；
+                // ② 视线起点用相机中心（和 PICO 官方 PXR_EyeGazeCursorDriver 一致，消除眼位视差）；③ 偏离头朝向超过 50° 的异常帧丢掉；
+                // ④ 眨眼 / 一两帧没数据时，0.22 秒内沿用上一次的视线，不跳回头部朝向
+                for (int i = 0; i < eye.eyeDatas.Length; i++) eye.eyeDatas[i].SetVersion(PXR_MotionTracking.PXR_EYE_TRACKING_API_VERSION);
                 var info = new EyeTrackingDataGetInfo { displayTime = 0, flags = EyeTrackingDataGetFlags.PXR_EYE_POSITION | EyeTrackingDataGetFlags.PXR_EYE_ORIENTATION };
                 if (PXR_MotionTracking.GetEyeTrackingData(ref info, ref eye) == 0 && eye.eyeDatas != null)
                 {
                     var cmb = eye.eyeDatas[(int)PerEyeUsage.Combined];
-                    if (cmb.isPoseValid != 0 && !(cmb.isOpennessValid != 0 && cmb.openness < 0.2f))
+                    if (cmb.isPoseValid != 0 && !(cmb.isOpennessValid != 0 && cmb.openness < 0.22f))
                     {
-                        var o = new Vector3(cmb.pose.position.x, cmb.pose.position.y, -cmb.pose.position.z);
                         var q = new Quaternion(cmb.pose.orientation.x, cmb.pose.orientation.y, -cmb.pose.orientation.z, -cmb.pose.orientation.w);
-                        target = new Ray(World(o), (WorldRot(q) * Vector3.forward).normalized);
-                        EyeTracked = true;
+                        var dir = (WorldRot(q) * Vector3.forward).normalized;
+                        if (dir.sqrMagnitude > 0.5f && Vector3.Angle(dir, t.forward) <= 50f)
+                        {
+                            target = new Ray(t.position, dir);
+                            EyeTracked = true; lastEyeOkT = Time.unscaledTime; lastEyeDir = dir;
+                        }
                     }
                 }
+                if (!EyeTracked && Time.unscaledTime - lastEyeOkT < 0.22f) { target = new Ray(t.position, lastEyeDir); EyeTracked = true; }
             }
             float k = 1f - Mathf.Exp(-Time.deltaTime / 0.035f);
             gazeDir = gazeDir == Vector3.zero ? target.direction : Vector3.Slerp(gazeDir, target.direction, k);

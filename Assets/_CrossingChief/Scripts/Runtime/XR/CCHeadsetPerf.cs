@@ -60,11 +60,11 @@ namespace CrossingChief
             bool late = dt > Budget * 1.25f;     // 超过 17.4 ms = 真机上丢一帧
             if (late) over++;
             overRun = late ? overRun + 1 : Mathf.Max(0, overRun - 2);
-            if (overRun > 3 * RefreshRate && Tier == 0 && XRSettings.isDeviceActive) Degrade();
+            if (overRun > 3 * RefreshRate && Tier == 0 && CCMRRig.IsHeadset) Degrade();
             if (CCPrewarm.Running && dt > CCPrewarm.Worst) CCPrewarm.Worst = dt;
             if ((logT += dt) >= 5f)
             {
-                if (XRSettings.isDeviceActive || Debug.isDebugBuild)
+                if (CCMRRig.IsHeadset || Debug.isDebugBuild)
                     Debug.Log($"[街口指挥家][帧] 平均 {sum / frames * 1000f:0.0}ms 最差 {worst * 1000f:0.0}ms 超预算 {over}/{frames} 档 {Tier}");
                 logT = 0; worst = 0; sum = 0; frames = 0; over = 0;
             }

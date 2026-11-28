@@ -250,7 +250,7 @@ namespace CrossingChief
         // ---------------- 暂停（11-26 用户：游戏中要有暂停按钮） ----------------
         bool paused; StickerButton pauseBtn; readonly List<StickerButton> pauseMenuBtns = new List<StickerButton>();
         public bool Paused => paused;
-        static bool XRDevice => UnityEngine.XR.XRSettings.isDeviceActive && !Application.isEditor;
+        static bool XRDevice => CCMRRig.IsHeadset;
 
         void ShowPauseButton()
         {
