@@ -37,6 +37,8 @@ namespace CrossingChief
 
         void Apply()
         {
+            // 只在真机上改：编辑器播放模式里改画质设置会被写回 ProjectSettings/QualitySettings.asset（11-28 查出 vSyncCount 被改成 0）
+            if (Application.isEditor) return;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = (int)RefreshRate;
 #if UNITY_ANDROID && !UNITY_EDITOR
