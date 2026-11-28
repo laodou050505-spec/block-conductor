@@ -135,6 +135,7 @@ namespace CrossingChief.EditorTools
             log.AppendLine(City());
             log.AppendLine(Crash());
             log.AppendLine(Lift());
+            log.AppendLine(Coach());
             log.AppendLine(Finale());
             foreach (var r in room) if (r) Object.DestroyImmediate(r); room.Clear();
             CCCoach.ResetAll();
@@ -184,11 +185,14 @@ namespace CrossingChief.EditorTools
             flow.StartLevel(12);
             float t = 0; while (t < 220 && (g.sim == null || g.sim.crashes == 0)) { Tick(Step); t += Step; }
             if (g.sim.crashes == 0) return "crash：220 秒内没撞车";
-            var wr = g.cars.transform.Cast<Transform>().Where(x => x.name.StartsWith("Car")).ToList();
-            var c = Vector3.zero; foreach (var w in wr) c += w.position; if (wr.Count > 0) c /= wr.Count;
             Tick(0.5f);
-            var cam = c + new Vector3(-0.12f, 0.3f, -0.46f);
-            Both("crash", cam, c + new Vector3(0, 0.06f, 0), 46f);
+            // 对准撞车特效本身（CarView.BurstAt 建的 CrashBurst）；找不到就退回撞坏的车
+            var burst = g.cars.transform.Cast<Transform>().FirstOrDefault(x => x.name == "CrashBurst");
+            var c = burst ? burst.position : g.cars.transform.position;
+            c.y = g.ToWorld(0, 0, CityBuilder.Y0).y;
+            // 从玩家这一侧斜上方凑近（避开前面的楼挡住）
+            var cam = c + new Vector3(-0.07f, 0.24f, -0.32f);
+            Both("crash", cam, c + new Vector3(0, 0.035f, 0), 46f);
             return $"crash 第 {t:0.0} 秒撞车";
         }
 
@@ -219,6 +223,24 @@ namespace CrossingChief.EditorTools
             Both("lift", cam, anchor.position + new Vector3(0.03f, -0.035f, 0.02f), 44f);
             Object.DestroyImmediate(anchor.gameObject);
             return $"lift 车 {car.id} {car.kind}";
+        }
+
+        /// ⑥ 第 1 关教学：路口入口上贴着会动的“平掌”手势贴纸 + 胶带便条，手套正往那儿伸（白色 = 还没挡住）
+        public static string Coach()
+        {
+            Setup(); g.autoBot = false; g.bot = (s, d, m) => { };
+            PlayerPrefs.DeleteKey("cc_coach_palm");                       // 只放开这一条教学
+            Eye(Head, new Vector3(0, DeskH, 0));
+            flow.StartLevel(1);
+            Tick(6.5f);
+            var co = Object.FindAnyObjectByType<CCCoach>();
+            var target = co ? BoundsOf(co.transform).center : new Vector3(0, DeskH, 0);
+            var palm = target + new Vector3(0.15f, 0.085f, -0.07f);           // 在贴纸右边、往它伸过去，不挡左边的胶带便条
+            Tick(0.5f, () => Glove(HandGhost.Shape.Hover, palm, HandGhost.Idle));
+            var cam = target + new Vector3(-0.12f, 0.44f, -0.64f);
+            Both("coach", cam, target + new Vector3(0.03f, 0.03f, 0.02f), 46f);
+            PlayerPrefs.SetInt("cc_coach_palm", 1);
+            return $"coach 教学贴纸 {(co ? "有" : "无")} 位置 {target}";
         }
 
         /// ⑤ 结局：第 12 关城市里直接演全城涂鸦派对，第 7.5 秒（壁画、出品胶带都出来了，烟花正密）
