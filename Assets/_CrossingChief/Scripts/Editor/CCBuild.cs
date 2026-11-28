@@ -4,6 +4,7 @@
 //   英文系统里的应用名在 Assets/Plugins/Android/AppName.androidlib/res/values-en（其它语言用产品名《街口指挥家》）。
 //   公司片头：MADE WITH + TRIPO 标志（品牌规范：去掉 Made with Unity；头显里只显示 VR Splash Image，两处都要填）。
 using System;
+using System.Linq;
 using System.IO;
 using ByteDance.PICO.XR;
 using UnityEditor;
@@ -138,6 +139,35 @@ namespace CrossingChief.EditorTools
             File.AppendAllText(ResultFile, DateTime.Now.ToString("HH:mm:ss ") + msg + "\n");
         };
 
+        /// 导出 Android Gradle 工程（Vibe Lab 投稿用：打包机只认导出工程）。和 BuildApk 同一套设置，只是不出 APK、导出到 dir；不导出调试符号。
+        /// 之后用 AndroidExportFix/_tools5 的 finish5.sh → vibelab_apply.sh → push5.sh 整理成官方格式并推送。
+        /// cs.py 'CCBuild.ExportAndroidLater("/绝对路径/block-conductor-android");'（下一帧开始，结果追加到 /tmp/crossingchief_build.txt）
+        public static void ExportAndroidLater(string dir) => EditorApplication.delayCall += () =>
+        {
+            string msg; try { msg = ExportAndroid(dir); } catch (Exception e) { msg = "Failed 异常 " + e; }
+            File.AppendAllText(ResultFile, DateTime.Now.ToString("HH:mm:ss ") + "[导出] " + msg + "\n");
+        };
+        public static string ExportAndroid(string dir)
+        {
+            if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()) return "Failed 导出目录不是空的：" + dir;
+            bool oldExport = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            var oldSym = UnityEditor.Android.UserBuildSettings.DebugSymbols.level;
+            try
+            {
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
+                UnityEditor.Android.UserBuildSettings.DebugSymbols.level = Unity.Android.Types.DebugSymbolLevel.None;
+                exportDir = dir;
+                return BuildApk();
+            }
+            finally
+            {
+                exportDir = null;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = oldExport;
+                UnityEditor.Android.UserBuildSettings.DebugSymbols.level = oldSym;
+            }
+        }
+        static string exportDir;
+
         public static string BuildApk()
         {
             if (EditorApplication.isPlaying) return "Failed 先退出运行模式";
@@ -158,9 +188,10 @@ namespace CrossingChief.EditorTools
             PlayerSettings.bundleVersion = "0.3." + DateTime.Now.ToString("MMdd");
             PlayerSettings.Android.bundleVersionCode = int.Parse(DateTime.Now.ToString("MMddHH"));
             Directory.CreateDirectory(Path.Combine(Application.dataPath, "../Builds"));
-            var path = Path.GetFullPath(Path.Combine(Application.dataPath, $"../Builds/BlockConductor_{DateTime.Now:MMdd_HHmm}.apk"));
+            var path = exportDir ?? Path.GetFullPath(Path.Combine(Application.dataPath, $"../Builds/BlockConductor_{DateTime.Now:MMdd_HHmm}.apk"));
             var rep = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = BuildTarget.Android, targetGroup = BuildTargetGroup.Android, options = BuildOptions.None });
             var s = rep.summary;
+            if (exportDir != null) return $"{s.result} 用时 {s.totalTime.TotalMinutes:0.0} 分钟 导出工程 错误 {s.totalErrors} 版本 {PlayerSettings.bundleVersion} / {PlayerSettings.Android.bundleVersionCode} → {path}\n准备：{prep}\n{splash}";
             return $"{s.result} 用时 {s.totalTime.TotalMinutes:0.0} 分钟 APK {(File.Exists(path) ? new FileInfo(path).Length / 1048576f : 0):0.0} MB 错误 {s.totalErrors} → {path}\n准备：{prep}\n{splash}";
         }
     }
